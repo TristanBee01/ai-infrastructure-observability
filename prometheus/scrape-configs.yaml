@@ -1,0 +1,33 @@
+# Prometheus configuration for AI Infrastructure Telemetry
+# Scrapes DCGM (NVIDIA), vLLM engines, and standard node metrics.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # 1. NVIDIA Data Center GPU Manager (Hardware Health)
+  - job_name: 'nvidia-dcgm'
+    static_configs:
+      - targets: ['localhost:9400']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'DCGM_FI_DEV_GPU_TEMP|DCGM_FI_DEV_POWER_USAGE|DCGM_FI_DEV_PCIE_TX_THROUGHPUT'
+        action: keep
+
+  # 2. vLLM Inference Engine (Software Health)
+  - job_name: 'vllm-metrics'
+    kubernetes_sd_configs:
+      - role: pod
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: vllm-worker
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        action: keep
+        regex: true
+
+  # 3. Kube-State-Metrics (Orchestration Health)
+  - job_name: 'kube-state'
+    static_configs:
+      - targets: ['kube-state-metrics.kube-system.svc:8080']
